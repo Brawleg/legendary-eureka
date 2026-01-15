@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Проверка телефона</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 400px;
+            background-color: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            padding: 30px;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .header h1 {
+            color: #2575fc;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .step {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+        
+        .step.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        
+        .input-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+        
+        .input-container i {
+            position: absolute;
+            left: 15px;
+            color: #6a11cb;
+            font-size: 18px;
+        }
+        
+        .input-container input {
+            width: 100%;
+            padding: 15px 15px 15px 50px;
+            border: 2px solid #e1e1e1;
+            border-radius: 12px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        .input-container input:focus {
+            border-color: #6a11cb;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(to right, #6a11cb, #2575fc);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .code-inputs {
+            display: flex;
+            justify-content: space-between;
+            margin: 25px 0;
+        }
+        
+        .code-input {
+            width: 60px;
+            height: 70px;
+            text-align: center;
+            font-size: 28px;
+            font-weight: bold;
+            border: 2px solid #e1e1e1;
+            border-radius: 12px;
+            background-color: #f9f9f9;
+            transition: all 0.3s;
+        }
+        
+        .code-input:focus {
+            border-color: #6a11cb;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(106, 17, 203, 0.1);
+            background-color: white;
+        }
+        
+        .timer {
+            text-align: center;
+            margin: 20px 0;
+            color: #666;
+            font-size: 16px;
+        }
+        
+        .resend-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+        
+        .resend-link a {
+            color: #2575fc;
+            text-decoration: none;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .resend-link a:hover {
+            text-decoration: underline;
+        }
+        
+        .resend-link.disabled a {
+            color: #999;
+            cursor: not-allowed;
+        }
+        
+        .success-message {
+            text-align: center;
+            padding: 20px;
+            background-color: #e8f7ef;
+            border-radius: 12px;
+            margin-top: 20px;
+            color: #2d8f5a;
+            display: none;
+        }
+        
+        .success-message i {
+            font-size: 40px;
+            margin-bottom: 15px;
+        }
+        
+        .error-message {
+            color: #e74c3c;
+            font-size: 14px;
+            margin-top: 8px;
+            display: none;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .phone-preview {
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f5f5f5;
+            border-radius: 10px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #888;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .code-input {
+                width: 50px;
+                height: 60px;
+                font-size: 24px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fas fa-mobile-alt"></i> Проверка телефона</h1>
+            <p>Введите номер телефона для получения кода подтверждения</p>
+        </div>
+        
+        <!-- Шаг 1: Ввод телефона -->
+        <div id="step1" class="step active">
+            <div class="form-group">
+                <label for="phone">Номер телефона</label>
+                <div class="input-container">
+                    <i class="fas fa-phone"></i>
+                    <input type="tel" id="phone" placeholder="+7 (999) 123-45-67" maxlength="16">
+                </div>
+                <div id="phoneError" class="error-message"></div>
+            </div>
+            
+            <button id="sendCodeBtn" class="btn">
+                <span>Отправить код</span>
+            </button>
+            
+            <div class="footer">
+                <p>Код будет сохранен в базе данных Firebase для проверки</p>
+            </div>
+        </div>
+        
+        <!-- Шаг 2: Ввод кода -->
+        <div id="step2" class="step">
+            <div class="phone-preview">
+                <i class="fas fa-mobile-alt"></i>
+                <span id="phoneDisplay"></span>
+            </div>
+            
+            <p style="text-align: center; margin-bottom: 20px; color: #666;">Введите 4-значный код, который был сохранен в Firebase</p>
+            
+            <div class="code-inputs">
+                <input type="text" maxlength="1" class="code-input" data-index="0">
+                <input type="text" maxlength="1" class="code-input" data-index="1">
+                <input type="text" maxlength="1" class="code-input" data-index="2">
+                <input type="text" maxlength="1" class="code-input" data-index="3">
+            </div>
+            
+            <div id="codeError" class="error-message" style="text-align: center;"></div>
+            
+            <div class="timer" id="timer">
+                Запросить новый код можно через: <span id="countdown">59</span> сек.
+            </div>
+            
+            <div class="resend-link disabled" id="resendContainer">
+                <a id="resendCode">Отправить код повторно</a>
+            </div>
+            
+            <button id="verifyCodeBtn" class="btn">
+                <i class="fas fa-check-circle"></i>
+                <span>Подтвердить код</span>
+            </button>
+            
+            <button id="backToPhoneBtn" class="btn" style="background: linear-gradient(to right, #888, #aaa); margin-top: 15px;">
+                <i class="fas fa-arrow-left"></i>
+                <span>Изменить номер</span>
+            </button>
+        </div>
+        
+        <!-- Сообщение об успехе -->
+        <div id="successMessage" class="success-message">
+            <i class="fas fa-check-circle"></i>
+            <h3>Успешно подтверждено!</h3>
+            <p>Номер телефона и код сохранены в Firebase Realtime Database</p>
+            <p style="margin-top: 15px; font-weight: bold;" id="firebaseData"></p>
+        </div>
+    </div>
+
+    <script>
+        // Конфигурация Firebase
+        const firebaseConfig = {
+            apiKey: "AIzaSyB8g7q2vL6Lt6L6L6L6L6L6L6L6L6L6L6L6",
+            authDomain: "raft-d81ce.firebaseapp.com",
+            databaseURL: "https://raft-d81ce-default-rtdb.firebaseio.com",
+            projectId: "raft-d81ce",
+            storageBucket: "raft-d81ce.appspot.com",
+            messagingSenderId: "123456789012",
+            appId: "1:123456789012:web:abcdef1234567890"
+        };
+
+        // Инициализация Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // Элементы DOM
+        const step1 = document.getElementById('step1');
+        const step2 = document.getElementById('step2');
+        const phoneInput = document.getElementById('phone');
+        const phoneDisplay = document.getElementById('phoneDisplay');
+        const sendCodeBtn = document.getElementById('sendCodeBtn');
+        const verifyCodeBtn = document.getElementById('verifyCodeBtn');
+        const backToPhoneBtn = document.getElementById('backToPhoneBtn');
+        const codeInputs = document.querySelectorAll('.code-input');
+        const phoneError = document.getElementById('phoneError');
+        const codeError = document.getElementById('codeError');
+        const successMessage = document.getElementById('successMessage');
+        const firebaseData = document.getElementById('firebaseData');
+        const timerElement = document.getElementById('timer');
+        const countdownElement = document.getElementById('countdown');
+        const resendContainer = document.getElementById('resendContainer');
+        const resendCode = document.getElementById('resendCode');
+        
+        // Переменные состояния
+        let currentPhone = '';
+        let generatedCode = '';
+        let countdown = 59;
+        let countdownInterval = null;
+        
+        // Форматирование телефона
+        phoneInput.addEventListener('input', function(e) {
+            let value = phoneInput.value.replace(/\D/g, '');
+            
+            if (value.length === 0) {
+                phoneInput.value = '';
+                return;
+            }
+            
+            if (value.length === 1 && value[0] === '7') {
+                value = value.substring(1);
+            }
+            
+            let formatted = '+7';
+            if (value.length > 0) {
+                formatted += ' (' + value.substring(0, 3);
+            }
+            if (value.length >= 4) {
+                formatted += ') ' + value.substring(3, 6);
+            }
+            if (value.length >= 7) {
+                formatted += '-' + value.substring(6, 8);
+            }
+            if (value.length >= 9) {
+                formatted += '-' + value.substring(8, 10);
+            }
+            
+            phoneInput.value = formatted;
+        });
+        
+        // Генерация 4-значного кода
+        function generateCode() {
+            return Math.floor(1000 + Math.random() * 9000).toString();
+        }
+        
+        // Сохранение данных в Firebase
+        async function saveToFirebase(phone, code) {
+            try {
+                // Создаем уникальный ID на основе телефона
+                const phoneId = phone.replace(/\D/g, '');
+                const timestamp = Date.now();
+                
+                // Сохраняем данные
+                await database.ref('verifications/' + phoneId).set({
+                    phone: phone,
+                    code: code,
+                    timestamp: timestamp,
+                    verified: false
+                });
+                
+                return true;
+            } catch (error) {
+                console.error('Ошибка сохранения в Firebase:', error);
+                return false;
+            }
+        }
+        
+        // Проверка кода в Firebase
+        async function verifyCodeInFirebase(phone, code) {
+            try {
+                const phoneId = phone.replace(/\D/g, '');
+                const snapshot = await database.ref('verifications/' + phoneId).once('value');
+                const data = snapshot.val();
+                
+                if (data && data.code === code) {
+                    // Обновляем статус проверки
+                    await database.ref('verifications/' + phoneId).update({
+                        verified: true,
+                        verifiedAt: Date.now()
+                    });
+                    return { success: true, data: data };
+                } else {
+                    return { success: false, message: 'Неверный код' };
+                }
+            } catch (error) {
+                console.error('Ошибка проверки кода:', error);
+                return { success: false, message: 'Ошибка проверки' };
+            }
+        }
+        
+        // Отправка кода
+        sendCodeBtn.addEventListener('click', async function() {
+            const phone = phoneInput.value.trim();
+            const phoneDigits = phone.replace(/\D/g, '');
+            
+            // Валидация телефона
+            if (phoneDigits.length !== 11 || !phone.startsWith('+7')) {
+                phoneError.textContent = 'Введите корректный номер телефона (+7 XXX XXX-XX-XX)';
+                phoneError.style.display = 'block';
+                return;
+            }
+            
+            phoneError.style.display = 'none';
+            currentPhone = phone;
+            
+            // Генерация кода
+            generatedCode = generateCode();
+            
+            // Показываем загрузку
+            sendCodeBtn.innerHTML = '<div class="loading"></div><span>Отправка...</span>';
+            sendCodeBtn.disabled = true;
+            
+            // Сохраняем в Firebase
+            const saved = await saveToFirebase(phone, generatedCode);
+            
+            if (saved) {
+                // Переходим к шагу 2
+                phoneDisplay.textContent = phone;
+                step1.classList.remove('active');
+                step2.classList.add('active');
+                
+                // Запускаем таймер
+                startCountdown();
+                
+                // Для отладки: показываем код в консоли (в реальном приложении не делать!)
+                console.log(`Код для ${phone}: ${generatedCode}`);
+            } else {
+                phoneError.textContent = 'Ошибка сохранения. Попробуйте снова.';
+                phoneError.style.display = 'block';
+            }
+            
+            sendCodeBtn.innerHTML = '<span>Отправить код</span>';
+            sendCodeBtn.disabled = false;
+        });
+        
+        // Управление вводом кода
+        codeInputs.forEach(input => {
+            input.addEventListener('input', function(e) {
+                const value = e.target.value;
+                const index = parseInt(e.target.dataset.index);
+                
+                // Переход к следующему полю
+                if (value && index < 3) {
+                    codeInputs[index + 1].focus();
+                }
+                
+                // Проверка, что вводится только цифра
+                if (value && !/^\d+$/.test(value)) {
+                    e.target.value = '';
+                }
+                
+                codeError.style.display = 'none';
+            });
+            
+            input.addEventListener('keydown', function(e) {
+                const index = parseInt(e.target.dataset.index);
+                
+                // Переход к предыдущему полю при нажатии Backspace
+                if (e.key === 'Backspace' && !e.target.value && index > 0) {
+                    codeInputs[index - 1].focus();
+                }
+                
+                // Навигация стрелками
+                if (e.key === 'ArrowLeft' && index > 0) {
+                    codeInputs[index - 1].focus();
+                }
+                
+                if (e.key === 'ArrowRight' && index < 3) {
+                    codeInputs[index + 1].focus();
+                }
+            });
+        });
+        
+        // Проверка кода
+        verifyCodeBtn.addEventListener('click', async function() {
+            // Собираем код из полей ввода
+            let code = '';
+            codeInputs.forEach(input => {
+                code += input.value;
+            });
+            
+            // Проверяем, что все поля заполнены
+            if (code.length !== 4) {
+                codeError.textContent = 'Введите все 4 цифры кода';
+                codeError.style.display = 'block';
+                return;
+            }
+            
+            // Показываем загрузку
+            verifyCodeBtn.innerHTML = '<div class="loading"></div><span>Проверка...</span>';
+            verifyCodeBtn.disabled = true;
+            
+            // Проверяем код в Firebase
+            const result = await verifyCodeInFirebase(currentPhone, code);
+            
+            if (result.success) {
+                // Показываем успешное сообщение
+                step2.classList.remove('active');
+                successMessage.style.display = 'block';
+                
+                // Показываем данные из Firebase
+                firebaseData.textContent = `Телефон: ${result.data.phone}, Код: ${result.data.code}`;
+                
+                // Останавливаем таймер
+                clearInterval(countdownInterval);
+            } else {
+                codeError.textContent = result.message;
+                codeError.style.display = 'block';
+                verifyCodeBtn.innerHTML = '<i class="fas fa-check-circle"></i><span>Подтвердить код</span>';
+                verifyCodeBtn.disabled = false;
+            }
+        });
+        
+        // Возврат к вводу телефона
+        backToPhoneBtn.addEventListener('click', function() {
+            step2.classList.remove('active');
+            step1.classList.add('active');
+            clearInterval(countdownInterval);
+            
+            // Очищаем поля кода
+            codeInputs.forEach(input => {
+                input.value = '';
+            });
+            
+            // Очищаем ошибки
+            codeError.style.display = 'none';
+            phoneError.style.display = 'none';
+            
+            // Сбрасываем таймер
+            resendContainer.classList.add('disabled');
+            countdown = 59;
+            countdownElement.textContent = countdown;
+        });
+        
+        // Таймер обратного отсчета
+        function startCountdown() {
+            countdown = 59;
+            countdownElement.textContent = countdown;
+            resendContainer.classList.add('disabled');
+            timerElement.style.display = 'block';
+            
+            clearInterval(countdownInterval);
+            
+            countdownInterval = setInterval(() => {
+                countdown--;
+                countdownElement.textContent = countdown;
+                
+                if (countdown <= 0) {
+                    clearInterval(countdownInterval);
+                    timerElement.style.display = 'none';
+                    resendContainer.classList.remove('disabled');
+                }
+            }, 1000);
+        }
+        
+        // Повторная отправка кода
+        resendCode.addEventListener('click', async function() {
+            if (resendContainer.classList.contains('disabled')) return;
+            
+            // Генерируем новый код
+            generatedCode = generateCode();
+            
+            // Показываем загрузку
+            resendCode.textContent = 'Отправка...';
+            resendContainer.classList.add('disabled');
+            
+            // Сохраняем в Firebase
+            const saved = await saveToFirebase(currentPhone, generatedCode);
+            
+            if (saved) {
+                // Запускаем таймер заново
+                startCountdown();
+                
+                // Очищаем поля ввода кода
+                codeInputs.forEach(input => {
+                    input.value = '';
+                });
+                codeInputs[0].focus();
+                
+                // Для отладки: показываем код в консоли
+                console.log(`Новый код для ${currentPhone}: ${generatedCode}`);
+                
+                // Показываем сообщение
+                codeError.textContent = 'Новый код отправлен!';
+                codeError.style.color = '#2d8f5a';
+                codeError.style.display = 'block';
+                
+                setTimeout(() => {
+                    codeError.style.display = 'none';
+                }, 3000);
+            } else {
+                codeError.textContent = 'Ошибка отправки кода';
+                codeError.style.color = '#e74c3c';
+                codeError.style.display = 'block';
+            }
+            
+            resendCode.textContent = 'Отправить код повторно';
+        });
+        
+        // Автофокус на первое поле кода при переходе на шаг 2
+        // (осуществляется через событие отправки кода)
+    </script>
+</body>
+</html>
